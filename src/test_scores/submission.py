@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pandas as pd
 
-from ctr_prediction.data import load_csv, save_csv
-from ctr_prediction.model import load_model
+from test_scores.data import load_csv, save_csv
+from test_scores.model import load_model
 
 
 def parse_args():
