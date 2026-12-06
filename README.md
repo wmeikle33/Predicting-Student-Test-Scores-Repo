@@ -179,10 +179,18 @@ pip install -e ".[data,boosting,tuning,analysis,dev]"
 
 ## Quickstart
 
-### 1. Prepare the dataset
+###   . Download the dataset
 
-Download the competition dataset from Kaggle and place
-the CSV files in the `data/raw/` directory.
+The repository provides an automated script for downloading
+the competition dataset from Kaggle.
+
+Configure your Kaggle API credentials before running:
+
+```bash
+python scripts/download_data.py
+```
+
+The downloaded dataset should be organized as follows:
 
 ```text
 data/
