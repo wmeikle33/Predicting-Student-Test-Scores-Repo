@@ -1,1 +1,58 @@
+name: Package Build
 
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install build dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install build twine
+
+      - name: Build package
+        run: python -m build
+
+      - name: Validate package
+        run: python -m twine check dist/*
+
+      - name: Install package
+        run: python -m pip install dist/*.whl
+
+      - name: Verify package import
+        run: python -c "import test_scores"
+
+      - name: Verify CLI entry points
+        run: |
+          test-scores-train --help
+          test-scores-predict --help
+
+      - name: Check installed dependencies
+        run: python -m pip check
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: python-package
+          path: dist/
+          retention-days: 14
