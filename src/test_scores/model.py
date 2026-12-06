@@ -1,81 +1,68 @@
 from __future__ import annotations
+
 from pathlib import Path
-import pandas as pd
-from joblib import dump, load
-from sklearn.linear_model import LinearRegression
-from xgboost import XGBRegressor
-from sklearn.model_selection import train_test_split
+from typing import Any
+
+import joblib
+
+from sklearn.base import clone
 from sklearn.pipeline import Pipeline
-from .features import auto_preprocess, split_features_label
-from .metrics import test_scores_metrics
+
+from test_scores.model_registry import get_model
 
 
 def build_pipeline(
-    X: pd.DataFrame,
     model_name: str,
-    random_state: int = 42,
+    preprocessor,
+    **model_params: Any,
 ) -> Pipeline:
-    preprocessor = auto_preprocess(X)
+    """Construct a preprocessing and regression pipeline."""
 
-    if model_name == "linreg":
-        regressor = LinearRegression()
-    elif model_name == "xgb":
-        if XGBRegressor is None:
-            raise ImportError(
-                "XGBoost is not installed. Run: pip install -e '.[xgb]'"
-            )
-        regressor = XGBRegressor(
-            eval_metric="logloss",
-            n_estimators=300,
-            max_depth=6,
-            learning_rate=0.1,
-            subsample=0.8,
-            colsample_bytree=0.8,
-            tree_method="hist",
-            random_state=random_state,
-            n_jobs=-1,
+    model = get_model(
+        model_name,
+        **model_params,
+    )
+
+    return Pipeline([
+        ("preprocessor", clone(preprocessor)),
+        ("model", model),
+    ])
+
+
+def save_model(
+    model,
+    output_path: str | Path,
+) -> Path:
+    """Serialize a trained model or pipeline."""
+
+    output_path = Path(output_path)
+
+    output_path.parent.mkdir(
+        parents=True,
+        exist_ok=True,
+    )
+
+    joblib.dump(model, output_path)
+
+    return output_path
+
+
+def load_model(
+    model_path: str | Path,
+):
+    """Load a previously serialized model."""
+
+    model_path = Path(model_path)
+
+    if not model_path.exists():
+        raise FileNotFoundError(
+            f"Model not found: {model_path}"
         )
-    else:
-        raise ValueError(f"Unknown model_name={model_name!r}")
 
-    return Pipeline(
-        steps=[
-            ("prep", preprocessor),
-            ("reg", regressor),
-        ]
-    )
-
-def train_eval_save(
-    df: pd.DataFrame,
-    label: str,
-    model_path: str,
-    model_name: str,
-    random_state: int = 42,
-    test_size: float = 0.2,
-) -> dict[str, float]:
-    X, y = split_features_label(df, label)
-
-    pipe = build_pipeline(X, model_name=model_name, random_state=random_state)
-    X_train, X_val, y_train, y_val = train_test_split(
-        X,
-        y,
-        test_size=test_size,
-        random_state=random_state,
-    )
-
-    pipe.fit(X_train, y_train)
-    preds = pipe.predict(X_val)
-
-    metrics: dict[str, float] = {}
-
-    metrics = test_scores_metrics(y_val, preds)
-        
-    Path(model_path).parent.mkdir(parents=True, exist_ok=True)
-    dump(pipe, model_path)
-
-    return metrics
+    return joblib.load(model_path)
 
 
+def get_model_params(model) -> dict[str, Any]:
+    """Retrieve the parameters of a model or pipeline."""
 
-def load_model(path: str):
-    return load(path)
+    return model.get_params(deep=True)
